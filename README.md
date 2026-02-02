@@ -1,98 +1,255 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Email Service – RabbitMQ Consumer (Direct + Fanout)
+## Event-Driven Microservices using NestJS + PostgreSQL
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+This Email Service acts as a **consumer service** in a **RabbitMQ-based microservices architecture**.
+It listens for events published by other services (like **Post Service or Notification Service**) and sends emails accordingly.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
+This project demonstrates **how backend systems handle asynchronous email processing using message brokers**.
+The goal is to show how email sending can be **decoupled** from main application logic to improve **scalability and reliability**.
 
-## Description
+---
 
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
+## What is RabbitMQ (Easy Explanation)
 
-## Project setup
+RabbitMQ is a **message broker** that sits between services.
 
-```bash
-$ npm install
+Instead of one service directly sending emails,
+messages flow through **RabbitMQ** like this:
+
+Producer → Exchange → Queue → Consumer
+
+This ensures:
+
+- **Loose coupling** between services
+- **Asynchronous** communication
+- Better **scalability**
+- No dependency on producer availability
+
+---
+
+## RabbitMQ Exchange Types (Concept)
+
+RabbitMQ supports **4 types of exchanges**:
+
+- Direct Exchange
+- Fanout Exchange
+- Topic Exchange
+- Headers Exchange
+
+In this project, I have implemented **2 exchange types**:
+
+- Direct Exchange
+- Fanout Exchange
+
+These two are the most commonly used patterns in real production systems.
+
+---
+
+## Why Direct and Fanout Only?
+
+Direct and Fanout exchanges cover most backend use cases:
+
+- **Direct Exchange**
+  - One message → one queue → one consumer
+  - Used for task-based processing (e.g., sending a single email)
+
+- **Fanout Exchange**
+  - One message → multiple queues → multiple consumers
+  - Used for broadcasting events (e.g., sending the same email to multiple systems)
+
+Topic and Headers exchanges are intentionally skipped to keep the architecture simple and focused.
+
+---
+
+## Messaging Patterns Implemented
+
+### 1. Direct Exchange (Point-to-Point)
+
+Used when only one **consumer** should process a message.
+
+Flow:
+Post Service / Notification Service → Direct Exchange → Email Queue → Email Service
+
+Use cases:
+
+- Sending transactional emails
+- Sending order confirmations
+- Sending password reset links
+
+In this project:
+
+- **Email Service** listens to a direct queue
+- Only one email consumer receives the message and sends the email
+
+---
+
+### 2. Fanout Exchange (Publish-Subscribe)
+
+Used when **multiple services** need to react to the same event.
+
+Flow:
+Post Service / Notification Service → Fanout Exchange → Multiple Queues → Multiple Consumers
+
+Use cases:
+
+- Broadcast system notifications via email
+- Trigger multiple downstream email services
+- Sync email logs or analytics
+
+---
+
+## Real-World Flow Implemented
+
+When an event occurs (like a new post or notification):
+
+1. Producer service publishes an event to RabbitMQ
+2. Email Service consumes the event
+3. Emails are sent independently
+
+Email Service does NOT care:
+
+- Which service produced the message
+- How many other consumers process the same message
+- Whether the producer is currently down
+
+This is how large-scale systems handle emails reliably.
+
+---
+
+## Tech Stack Used
+
+- NestJS
+- RabbitMQ
+- @nestjs/microservices
+- PostgreSQL
+- TypeORM
+- nodemailer
+- amqplib
+- amqp-connection-manager
+- Docker (RabbitMQ)
+- RabbitMQ Management UI
+- Postman
+
+---
+
+## Project Folder Structure
+
+```
+src/
+├── database/
+│   └── entities/
+│       └── email.entity.ts
+├── modules/
+│   └── email/
+│       ├── email.controller.ts
+│       └── email.service.ts
+├── app.module.ts
+└── main.ts
 ```
 
-## Compile and run the project
+---
 
-```bash
-# development
-$ npm run start
+## Setup Instructions
 
-# watch mode
-$ npm run start:dev
+### Clone Repository
+git clone <https://github.com/Deeksha1108/RabbitMQ_EmailService.git>
+cd email-service
+npm install
 
-# production mode
-$ npm run start:prod
-```
+---
 
-## Run tests
+### Start RabbitMQ using Docker
+docker run -d \
+--hostname rabbitmq \
+--name rabbitmq \
+-p 5672:5672 \
+-p 15672:15672 \
+rabbitmq:3-management
 
-```bash
-# unit tests
-$ npm run test
+RabbitMQ Dashboard:
+http://localhost:15672
 
-# e2e tests
-$ npm run test:e2e
+Username: guest
+Password: guest
 
-# test coverage
-$ npm run test:cov
-```
+---
 
-## Deployment
+### Start Email Service
+npm run start:dev
 
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
+---
 
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+## API Endpoint (Optional)
 
-```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
-```
+This service mainly consumes messages, so API endpoints are minimal.
+Example endpoint for testing:
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+POST /emails/test
 
-## Resources
+Request Body:
 
-Check out a few resources that may come in handy when working with NestJS:
+{
+  "to": "user@example.com",
+  "subject": "Test Email",
+  "body": "Hello from Email Service"
+}
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+---
 
-## Support
+## Internal Working (Step-by-Step)
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+1. Email Service consumes messages from RabbitMQ
+2. Exchange routes the message:
+   - Direct → single queue
+   - Fanout → multiple queues
+3. Emails are sent using nodemailer or SMTP configuration
+4. Logs are maintained for success/failure
+5. Each consumer acts independently
 
-## Stay in touch
+---
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+## RabbitMQ Management UI Verification
 
-## License
+Open:
+http://localhost:15672
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Check:
+
+- Exchanges → Direct / Fanout exchanges
+- Queues → Email queues
+- Bindings → Exchange-to-queue mapping
+- Message rates → publish / deliver metrics
+
+Note:
+If consumers acknowledge messages, they may disappear from queues — this is normal.
+
+---
+
+## Production-Level Concepts Applied
+
+- Event-driven architecture
+- Loose coupling
+- Asynchronous messaging
+- Fault tolerance
+- Horizontal scalability
+- Clean separation of concerns
+- Reliable email delivery without blocking main services
+
+---
+
+## What I Learned from This Project
+
+- How **RabbitMQ** works for email consumers
+- Difference between **Direct and Fanout** exchanges
+- How **publish-subscribe** systems work
+- How NestJS integrates **RabbitMQ for email processing**
+- How to decouple email sending from main application
+- How to monitor message flow using RabbitMQ UI
+
+---
+
+## Made By Deeksha
+
+This Email Service demonstrates **real-world RabbitMQ consumer** integration using NestJS
+with both **Direct and Fanout** messaging patterns.
+It acts as a clean **email processing service** in an **event-driven architecture**.
