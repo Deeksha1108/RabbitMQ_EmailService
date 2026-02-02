@@ -12,7 +12,7 @@ async function bootstrap() {
       urls: ['amqp://localhost:5672'],
       exchange: 'post_fanout_exchange',
       exchangeType: 'fanout', // FANOUT exchange
-      queue: 'email_fanout_queue', // unique queue for email service
+      queue: 'email_fanout_queue', // It is unique queue for email service
       queueOptions: { durable: true },
       noAck: false,
     },
